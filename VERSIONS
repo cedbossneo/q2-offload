@@ -73,4 +73,4 @@ HID_FLASH_SHA256=b53abfda5f9c295e2ce1cf59b1fd04df7deac043810aa6ac77a3bf4857e55a7
 
 # OrcaSlicer filament library used to generate the spool presets (scripts/orca-spool-presets.py):
 # OrcaSlicer's latest release, taken by bump.sh once its library still has the expected layout
-ORCA_PROFILES_REF=v2.5.2
+ORCA_PROFILES_REF=v2.5.3
