@@ -16,7 +16,7 @@ HAPPY_HARE_REF=20653315fc3d9e326459b036b5da5f7577f78771
 
 MOONRAKER_REPO=https://github.com/Arksine/moonraker.git
 MOONRAKER_BRANCH=master
-MOONRAKER_REF=b559b9a81161f958a43c2f527b6ad96f73310d5d
+MOONRAKER_REF=6a4006717457dd2162eace93324608e6878d5dbb
 
 # Katapult: only flashtool.py is used (the bootloaders come from the deployers below)
 KATAPULT_REPO=https://github.com/Arksine/katapult.git
