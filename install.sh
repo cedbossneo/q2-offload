@@ -304,6 +304,7 @@ EOF
         printer_convert
         proot proxies-start
     fi
+    printer_proxy_refresh
     host_start
     wait_ready || true
     printer_helixscreen_update
@@ -405,6 +406,8 @@ do_update_user() {
     host_autopa
     host_detect_env
     host_web_clients
+    # Klipper restarts in the root phase, after the proxies
+    printer_proxy_refresh
     printer_helixscreen_update
 }
 

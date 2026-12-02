@@ -7,6 +7,7 @@
 #   q2-printer.sh proxy-install <klipper-host-ip>
 #   q2-printer.sh stock-stop | stock-start
 #   q2-printer.sh proxies-start | proxies-stop
+#   q2-printer.sh proxy-refresh                    (install a newer proxy unit, restart the proxies)
 #   q2-printer.sh katapult-status <main|thr|box>
 #   q2-printer.sh stock-check                      (can a first conversion run? flashes nothing)
 #   q2-printer.sh deploy-katapult <main|thr|box> <deployer.bin>
@@ -184,6 +185,19 @@ cmd_proxies_start() {
     # restart, not --now: a running proxy would keep an old ALLOW range
     systemctl restart "${units[@]}"
     info "proxies running (${PROXIES})"
+}
+
+# An update brings a newer proxy unit: install it and restart the proxies, nothing if unchanged.
+cmd_proxy_refresh() {
+    local unit=/etc/systemd/system/q2-serial-proxy@.service
+    [ -f "$unit" ] || die "the proxies are not set up yet (./install.sh printer)"
+    if cmp -s "${WORK}/q2-serial-proxy@.service" "$unit"; then
+        info "proxy unit up to date"
+        return 0
+    fi
+    install -m 644 "${WORK}/q2-serial-proxy@.service" "$unit"
+    systemctl daemon-reload
+    cmd_proxies_start
 }
 
 cmd_proxies_stop() {
@@ -456,6 +470,7 @@ case "$sub" in
     stock-start) cmd_stock_start ;;
     proxies-start) cmd_proxies_start ;;
     proxies-stop) cmd_proxies_stop ;;
+    proxy-refresh) cmd_proxy_refresh ;;
     katapult-status) cmd_katapult_status "$@" ;;
     stock-check) cmd_stock_check "$@" ;;
     deploy-katapult) cmd_deploy_katapult "$@" ;;
@@ -466,5 +481,5 @@ case "$sub" in
     status) cmd_status ;;
     helixscreen-restart) systemctl restart helixscreen ;;
     helixscreen-update) cmd_helixscreen_update "$@" ;;
-    *) sed -n '2,19p' "$0"; exit 2 ;;
+    *) sed -n '2,20p' "$0"; exit 2 ;;
 esac

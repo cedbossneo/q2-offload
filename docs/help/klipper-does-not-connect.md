@@ -5,8 +5,8 @@ description: What reconnects Klipper on its own, and what to check when it doesn
 
 **Usually, wait a minute.** When the printer was switched on after the host, the host
 restarted, or the network dropped, `q2-link-watch` brings Klipper back on its own: once the
-printer answers on the network, it restarts the links and Klipper, then the printer's side a
-minute later if needed, then tries again every 10 minutes.
+printer answers on the network, it restarts the links on both sides and Klipper, tries again a
+minute later if needed, then every 10 minutes.
 
 It never touches a heater or other fault: those need you to read the message. If the link was
 lost during a print, that print has stopped; use power-loss recovery to resume it.
@@ -32,8 +32,21 @@ lost during a print, that print has stopped; use power-loss recovery to resume i
 Still stuck? Open an [issue](https://github.com/cedbossneo/q2-offload/issues) with the output
 of `./install.sh status` and the end of `q2-link-watch.log`.
 
-## "Timer too close" during a print
+## "Timer too close" or "Lost communication" during a print
 
 Klipper sends the printer its moves a little ahead of time, and a network or host stall of a
-few hundred milliseconds stops the print with this message. Use a network cable, keep the host
-lightly loaded, and don't put the host on Wi-Fi.
+few hundred milliseconds stops the print with "Timer too close". A network drop of a few
+seconds stops it with "Lost communication with MCU": Klipper names the first board it misses,
+often `THR`, but in `klippy.log` the `Stats` lines show every board stop answering at the same
+second. That is the network between the host and the printer, not the toolhead. Use a network
+cable, keep the host lightly loaded, and don't put the host on Wi-Fi.
+
+To find what dropped, look at both sides at the time of the error, for the network interface
+going down and up, or a DHCP renewal:
+
+```sh
+journalctl -k | grep -iE 'link (is )?(up|down)'      # on the host, then on the printer
+journalctl -u NetworkManager | grep -i dhcp
+```
+
+`q2-link-watch.log` also records the host's last link messages before each restart.

@@ -217,6 +217,17 @@ printer_proxies() {
     proot setup "$HOST_IP"
 }
 
+# An update can change the proxy unit (its TCP options): copy it and install it when it differs.
+# Uses the sudoers rule from setup, so the unattended update needs no password.
+printer_proxy_refresh() {
+    in_ci && return 0  # no printer
+    scp -q "${SSH_OPTS[@]}" "${Q2_ROOT}/printer/q2-printer.sh" "${Q2_ROOT}/printer/q2-serial-proxy@.service" \
+        "${PRINTER_USER}@${PRINTER_IP}:${PRINTER_WORK}/" \
+        && pssh "sudo -n /bin/bash ${PRINTER_WORK}/q2-printer.sh proxy-refresh" \
+        || warn "the printer's serial proxies were not updated; run ./install.sh printer"
+    return 0
+}
+
 HELIXSCREEN_DIR="/home/${PRINTER_USER}/helixscreen"
 helixscreen_installer_url() { echo "https://github.com/${HELIXSCREEN_REPO}/releases/download/${HELIXSCREEN_VERSION}/install.sh"; }
 
