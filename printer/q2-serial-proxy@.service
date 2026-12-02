@@ -11,12 +11,17 @@ StartLimitIntervalSec=0
 [Service]
 EnvironmentFile=/etc/q2-serial-proxy/%i.env
 # tcp-nodelay = Nagle off; range = only the Klipper host may connect.
-# keepidle/keepintvl/keepcnt: a connection whose peer vanished (host or printer
+# keepidle/keepintvl/keepcnt: an idle connection whose peer vanished (host or printer
 # rebooted) is dropped after ~11 s instead of ~2 h, so it no longer holds the device.
+# Keepalive never probes while data waits for an ack, and a Klipper link is never idle (the
+# MCU streams its temperatures): setsockopt-int=6:18 is TCP_USER_TIMEOUT, which drops a
+# connection whose data stays unacknowledged for 10 s. Without it, a connection left over
+# from a network drop can keep the toolhead UART open for minutes and take its replies:
+# Klipper then times out on connect to THR until the proxy restarts (issue #51).
 # fork reopens the device for every connection, so a USB MCU that re-enumerated
 # after FIRMWARE_RESTART is picked up when the host bridge reconnects.
 # Same pattern as github.com/theboleslaw/Klipper-Offload (Qidi AP board).
-ExecStart=/usr/bin/socat -d TCP-LISTEN:${PORT},reuseaddr,fork,tcp-nodelay,keepalive,keepidle=5,keepintvl=2,keepcnt=3,range=${ALLOW} FILE:${DEVICE},raw,echo=0${SERIAL_OPTS}
+ExecStart=/usr/bin/socat -d TCP-LISTEN:${PORT},reuseaddr,fork,tcp-nodelay,keepalive,keepidle=5,keepintvl=2,keepcnt=3,setsockopt-int=6:18:10000,range=${ALLOW} FILE:${DEVICE},raw,echo=0${SERIAL_OPTS}
 Restart=always
 RestartSec=1
 Nice=-10

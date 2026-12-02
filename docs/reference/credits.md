@@ -22,6 +22,8 @@ This builds on the work of:
   [Mainsail](https://github.com/mainsail-crew/mainsail), [Fluidd](https://github.com/fluidd-core/fluidd)
 - [QIDITECH/QIDI_Q2](https://github.com/QIDITECH/QIDI_Q2): the stock configuration (pins,
   macros, power-loss recovery), and the BunnyBox community port of the stock Box flow
+- [eldiablotin](https://github.com/eldiablotin): the tested way back to stock and the Katapult
+  trampoline that boots Qidi's toolhead and Box images ([issue #51](https://github.com/cedbossneo/q2-offload/issues/51))
 
 ## License
 

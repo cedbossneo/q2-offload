@@ -8,32 +8,34 @@ watch = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(watch)
 
 
-def act(state, message="", printer_up=True, seconds=0, attempts=0):
-    return watch.next_action(state, message, printer_up, seconds, attempts)
+def act(state, message="", printer_up=True, seconds=0):
+    return watch.should_restart(state, message, printer_up, seconds)
 
 
-def test_connection_error_restarts_the_link_then_the_proxies():
-    assert act("error", "mcu 'mcu': Unable to connect") == "link"
-    assert act("shutdown", "Lost communication with MCU 'THR'", attempts=1) == "full"
+def test_connection_error_restarts_the_links():
+    assert act("error", "mcu 'mcu': Unable to connect")
+    # issue #51: the first restart must already free the printer's side
+    assert act("shutdown", "Lost communication with MCU 'THR'")
+    assert act("error", "mcu 'THR': Timeout on connect")
 
 
 def test_faults_a_person_must_see_are_left_alone():
     for message in ("Heater extruder not heating at expected rate", "MCU 'mcu' shutdown: ADC out of range",
                     "Option 'x' is not valid in section 'y'", ""):
-        assert act("shutdown", message) is None and act("error", message) is None
+        assert not act("shutdown", message) and not act("error", message)
 
 
 def test_nothing_while_the_printer_is_off():
-    assert act("error", "mcu 'mcu': Unable to connect", printer_up=False) is None
+    assert not act("error", "mcu 'mcu': Unable to connect", printer_up=False)
 
 
 def test_startup_gets_time_to_connect():
-    assert act("startup", seconds=30) is None
-    assert act("startup", seconds=watch.STARTUP_GRACE_SECONDS) == "link"
+    assert not act("startup", seconds=30)
+    assert act("startup", seconds=watch.STARTUP_GRACE_SECONDS)
 
 
 def test_a_working_printer_is_left_alone():
-    assert act("ready", seconds=9999) is None
+    assert not act("ready", seconds=9999)
 
 
 if __name__ == "__main__":

@@ -37,17 +37,15 @@ def is_connection_error(message):
     return any(text in (message or "") for text in CONNECTION_ERRORS)
 
 
-def next_action(state, message, printer_up, seconds_in_state, attempts):
-    """What to do now: None, "link" (restart the host side) or "full" (the printer's proxies too).
-    The second try goes further, for a proxy that stopped forwarding."""
+def should_restart(state, message, printer_up, seconds_in_state):
+    """Restart the links now? Both sides are restarted at once: a proxy connection left over
+    from a network drop can hold the toolhead's UART, and only restarting the printer's
+    proxies frees it (issue #51: THR timed out on connect for 3 minutes)."""
     if not printer_up:
-        return None
+        return False
     if state in ("error", "shutdown"):
-        if not is_connection_error(message):
-            return None
-    elif not (state == "startup" and seconds_in_state >= STARTUP_GRACE_SECONDS):
-        return None
-    return "full" if attempts else "link"
+        return is_connection_error(message)
+    return state == "startup" and seconds_in_state >= STARTUP_GRACE_SECONDS
 
 
 class Watch:
@@ -79,19 +77,20 @@ class Watch:
     def diagnose(self):
         """What the next person needs to find why the link stopped, before it is restarted."""
         self.run("ss", "-tn", "dst", self.args.printer)
+        # A network drop shows here as the interface going down and up
+        self.run("sh", "-c", "journalctl -k -n 200 --no-pager | grep -iE 'link (is )?(up|down)|carrier' | tail -5")
         self.printer("pgrep -af socat; ls -l /dev/serial/by-id/; dmesg | tail -5")
 
     def printer(self, command):
         self.run("runuser", "-u", self.args.user, "--", "ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=5",
                  "%s@%s" % (self.args.printer_user, self.args.printer), command)
 
-    def recover(self, action):
-        self.log("%s: %s step" % (self.state, action))
+    def recover(self):
+        self.log("%s: restarting the links (attempt %d)" % (self.state, self.attempts + 1))
         self.diagnose()
         self.run("systemctl", "stop", "klipper")
-        if action == "full":
-            script = "%s/q2-printer.sh" % self.args.work
-            self.printer("sudo -n /bin/bash %s proxies-stop; sudo -n /bin/bash %s proxies-start" % (script, script))
+        script = "%s/q2-printer.sh" % self.args.work
+        self.printer("sudo -n /bin/bash %s proxies-stop; sudo -n /bin/bash %s proxies-start" % (script, script))
         self.run("systemctl", "restart", "q2-serial-bridge@*")
         time.sleep(2)
         self.run("systemctl", "start", "klipper")
@@ -116,9 +115,8 @@ class Watch:
             return
         if now < self.not_before:
             return
-        action = next_action(state, message, self.printer_up(), now - self.since, self.attempts)
-        if action:
-            self.recover(action)
+        if should_restart(state, message, self.printer_up(), now - self.since):
+            self.recover()
             self.attempts += 1
             self.not_before = now + (SETTLE_SECONDS if self.attempts < 2 else BACKOFF_SECONDS)
             self.state, self.since = None, time.monotonic()
