@@ -74,18 +74,19 @@ _BOX_PURGE_LINES FLOW={outer_wall_volumetric_speed} HEIGHT=[initial_layer_print_
   calibration of new spools waiting for it, then the load of the first tool with a purge into
   the bucket.
 - The mesh covers the first layer with a 10 mm margin: the parts plus the prime tower, skirt
-  and brim (`FIRST_LAYER_MIN`/`FIRST_LAYER_MAX`), with a probe count scaled to the area like
-  Klipper's adaptive mesh. Without those two values (a file from another slicer, or a printer
+  and brim (`FIRST_LAYER_MIN`/`FIRST_LAYER_MAX`), bicubic, with a point at least every 30 mm
+  ([Bed mesh](bed-mesh.md)). Without those two values (a file from another slicer, or a printer
   preset imported before they were added: [import it again](../install/slicer.md)) it falls
-  back to Klipper's `ADAPTIVE=1`, which only covers the parts. The two purge
+  back to Klipper's `ADAPTIVE=1`, which only covers the parts, at the same density. The two purge
   lines go 5 mm in front of the first layer, so they stay inside the mesh; behind the part if
   there is no room in front, and skipped on a full plate. They only prime the nozzle; the
   filament is already loaded. `M83` is needed there because Orca only switches to relative
   extrusion after the start G-code.
 - After probing, `PRINT_START` warns (Fluidd/Mainsail error, HelixScreen notification; the print
-  goes on) when the mesh spans more than 0.2 mm or its average is more than 0.1 mm off the Z tilt
-  reference: usually residue or a failed first layer left on the plate, which lifts the first
-  layer. The limits are the `max_range` and `max_mean` variables of `_CHECK_PROBED_MESH`.
+  goes on) when the mesh spans more than 0.25 mm or its average is more than 0.1 mm off the Z
+  tilt reference: usually something under the magnetic sheet or a warped sheet
+  ([Bed mesh](bed-mesh.md#when-the-warning-shows)). The limits are the `max_range` and
+  `max_mean` variables of `_CHECK_PROBED_MESH`.
 - Macros are named `_BOX_…`: Klipper cuts a command name at its first digit, so a macro with a
   digit in the middle of its name loads fine and then fails with `Unknown command`.
 

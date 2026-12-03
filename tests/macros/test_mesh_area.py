@@ -1,10 +1,10 @@
 """PRINT_START's bed mesh (config/klipper/gcode_macro_mmu.cfg): the area covers the slicer's first
 layer (prime tower, skirt, brim) and the objects, Klipper's adaptive mesh without those bounds,
-and _CHECK_PROBED_MESH warns when the probed mesh looks like something is on the bed.
+bicubic with a point at least every 30 mm, and _CHECK_PROBED_MESH warns when the probed mesh looks
+like something is under or on the sheet.
 Usage: python3 tests/macros/test_mesh_area.py"""
 import configparser
 import json
-import math
 import pathlib
 import re
 
@@ -20,7 +20,10 @@ PARAMS = {"BED": "60", "HOTEND": "210", "CHAMBER": "0", "INITIAL_TOOL": "0", "RE
 # A 3-colour print with a prime tower behind the part (Orca's first_layer_print_min/max)
 PART = [[52.45, 76.35], [217.55, 76.35], [217.55, 194.15], [52.45, 194.15]]
 FIRST_LAYER = {"FIRST_LAYER_MIN": "51.85,75.75", "FIRST_LAYER_MAX": "217.65,254.722"}
-ADAPTIVE = "BED_MESH_CALIBRATE ADAPTIVE=1 ADAPTIVE_MARGIN=10"
+# Klipper scales PROBE_COUNT to the parts: 10 points over the 250 mm bed is one every 27.8 mm
+ADAPTIVE = "BED_MESH_CALIBRATE ADAPTIVE=1 ADAPTIVE_MARGIN=10 PROBE_COUNT=10,10 ALGORITHM=bicubic"
+ADAPTIVE_NO_CFG = "BED_MESH_CALIBRATE ADAPTIVE=1 ADAPTIVE_MARGIN=10 ALGORITHM=bicubic"
+SPACING = 30
 
 
 def section(path, name):
@@ -57,6 +60,7 @@ def calibrate(lines):
 def area(line):
     values = dict(re.findall(r"(\w+)=(\S+)", line))
     pair = lambda key, kind: [kind(v) for v in values[key].split(",")]
+    assert values.get("ALGORITHM") == "bicubic", line
     return pair("MESH_MIN", float), pair("MESH_MAX", float), pair("PROBE_COUNT", int), values.get("PROFILE")
 
 
@@ -65,7 +69,10 @@ def test_mesh_covers_the_prime_tower_and_the_part():
     assert low == [41.85, 65.75]
     # The tower ends at Y254.7: margin clamped to the configured mesh area
     assert high == [227.65, 260.0]
-    assert counts == [math.ceil(6 * (227.65 - 41.85) / 250), math.ceil(6 * (260 - 65.75) / 250)] == [5, 5]
+    # A point at least every 30 mm: 185.8 mm -> 8 points (26.5 mm), 194.25 mm -> 8 (27.8 mm)
+    assert counts == [8, 8]
+    for size, count in zip((227.65 - 41.85, 260 - 65.75), counts):
+        assert size / (count - 1) <= SPACING < size / (count - 2)
     # Not "default": BED_MESH_CALIBRATE without ADAPTIVE would overwrite that profile
     assert profile == "ADAPTIVE"
 
@@ -85,14 +92,20 @@ def test_without_slicer_bounds_klipper_adaptive_mesh():
 def test_unusable_bounds_fall_back_to_the_adaptive_mesh():
     assert calibrate(print_start(FIRST_LAYER_MIN="51.85", FIRST_LAYER_MAX="217.65,254.7")) == ADAPTIVE
     # Klipper without a [bed_mesh] section in the settings
-    assert calibrate(print_start(mesh_cfg=None, **FIRST_LAYER)) == ADAPTIVE
+    assert calibrate(print_start(mesh_cfg=None, **FIRST_LAYER)) == ADAPTIVE_NO_CFG
     # Entirely outside the configured mesh area
     assert calibrate(print_start(objects=[], FIRST_LAYER_MIN="280,280", FIRST_LAYER_MAX="290,290")) == ADAPTIVE
 
 
-def test_small_part_keeps_three_points_per_axis():
+def test_small_part_keeps_four_points_per_axis():
+    # Bicubic needs 4 (Klipper would fall back to lagrange)
     _, _, counts, _ = area(calibrate(print_start(objects=[], FIRST_LAYER_MIN="130,130", FIRST_LAYER_MAX="140,140")))
-    assert counts == [3, 3]
+    assert counts == [4, 4]
+
+
+def test_full_plate_density():
+    _, _, counts, _ = area(calibrate(print_start(objects=[], FIRST_LAYER_MIN="5,5", FIRST_LAYER_MAX="265,265")))
+    assert counts == [10, 10]
 
 
 def test_purge_lines_are_inside_the_mesh():
@@ -133,36 +146,50 @@ def check(matrix):
     return [line for line in lines_of(out) if line.startswith("RESPOND")]
 
 
-# Probed on a Q2 on 2026-12-02 (klippy.log): a bump at X181 Y158-204, then a leftover first layer
-BUMP = [[-0.010294, 0.021855, 0.038559, 0.044705, 0.003017],
-        [0.010909, 0.014994, 0.037427, 0.018677, -0.003278],
-        [0.020449, 0.031670, 0.022701, 0.193873, 0.102785],
-        [0.072199, 0.050430, 0.045245, 0.206577, 0.087906]]
-LEFTOVER = [[0.246220, 0.204313, 0.234701, 0.226014, 0.181673],
-            [0.173222, 0.218153, 0.234962, 0.221326, 0.185969],
-            [0.186759, 0.223699, 0.223190, 0.363548, 0.281181],
-            [0.216399, 0.236693, 0.223728, 0.398568, 0.260307]]
-# The same bed without the bump
-CLEAN = [[-0.010294, 0.021855, 0.038559, 0.044705, 0.003017],
-         [0.010909, 0.014994, 0.037427, 0.018677, -0.003278],
-         [0.020449, 0.031670, 0.022701, 0.031670, 0.020449],
-         [0.072199, 0.050430, 0.045245, 0.050430, 0.020449]]
+# Probed on a Q2 at 60 C (docs/reference/bed-mesh.md). A 0.33 mm bump under the sheet, seen by the
+# 30 mm mesh (8x6) and only half seen by the old 46 mm one (5x4, range 0.227)
+BUMP = [[-0.051, -0.042, -0.004, -0.017, 0.008, 0.025, -0.011, -0.055],
+        [-0.051, -0.042, -0.025, -0.001, 0.004, 0.008, -0.003, -0.061],
+        [-0.054, -0.023, -0.035, -0.035, -0.007, -0.005, -0.006, -0.043],
+        [-0.052, -0.02, -0.022, 0.002, -0.002, 0.021, 0.058, -0.024],
+        [-0.032, -0.027, -0.006, 0.009, -0.003, 0.168, 0.321, 0.094],
+        [-0.003, -0.012, -0.011, -0.01, 0.011, 0.141, 0.249, 0.021]]
+OLD_MESH_ON_THE_BUMP = [[-0.048, -0.021, -0.001, 0.001, -0.047],
+                        [-0.056, -0.031, -0.003, -0.008, -0.035],
+                        [-0.034, -0.018, 0.011, 0.11, 0.037],
+                        [0.004, 0.003, 0.012, 0.171, 0.034]]
+# The clean part of the same bed, 25 mm apart over 125 x 200 mm (range 0.143)
+CLEAN = [[-0.078, -0.056, -0.028, -0.036, 0.021, 0.046], [-0.091, -0.04, -0.011, 0.014, 0.026, 0.051],
+         [-0.07, -0.023, 0.017, 0.029, -0.014, 0.052], [-0.064, -0.021, 0.009, 0.004, 0.023, 0.049],
+         [-0.043, -0.041, 0.0, 0.009, -0.005, 0.005], [-0.041, -0.029, -0.012, 0.008, 0.007, 0.028],
+         [-0.005, -0.007, 0.013, 0.008, 0.003, -0.021], [-0.033, 0.019, 0.02, 0.011, 0.003, 0.011],
+         [0.039, 0.016, -0.004, 0.014, 0.028, -0.006]]
+# 2026-12-02 (klippy.log): the whole part area 0.2 mm above the Z tilt points, the sheet lifted
+LIFTED = [[0.246220, 0.204313, 0.234701, 0.226014, 0.181673],
+          [0.173222, 0.218153, 0.234962, 0.221326, 0.185969],
+          [0.186759, 0.223699, 0.223190, 0.363548, 0.281181],
+          [0.216399, 0.236693, 0.223728, 0.398568, 0.260307]]
 
 
-def test_a_bump_on_the_bed_warns_on_every_interface():
+def test_a_bump_warns_on_every_interface():
     responses = check(BUMP)
     assert len(responses) == 2
-    assert responses[0].startswith('RESPOND TYPE=error MSG="Bed mesh: 0.22 mm between')
-    assert responses[1].startswith('RESPOND TYPE=command MSG="action:notify Bed mesh: 0.22 mm')
-    assert all("Something on the bed?" in r for r in responses)
+    assert responses[0].startswith('RESPOND TYPE=error MSG="Bed mesh: 0.38 mm between')
+    assert responses[1].startswith('RESPOND TYPE=command MSG="action:notify Bed mesh: 0.38 mm')
+    assert all("Something under or on the sheet" in r for r in responses)
 
 
-def test_a_leftover_layer_warns_by_its_average():
-    responses = check(LEFTOVER)
+def test_the_old_coarse_mesh_hid_the_bump():
+    # Why the density changed: 46 mm between points measured only 0.23 mm of it
+    assert check(OLD_MESH_ON_THE_BUMP) == []
+
+
+def test_a_lifted_sheet_warns_by_its_average():
+    responses = check(LIFTED)
     assert responses and "+0.24 mm on average" in responses[0]
 
 
-def test_a_flat_bed_or_no_mesh_says_nothing():
+def test_a_clean_bed_or_no_mesh_says_nothing():
     assert check(CLEAN) == []
     assert check([[]]) == []
     # Lower than the Z tilt reference on average also counts
