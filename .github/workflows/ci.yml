@@ -111,6 +111,19 @@ jobs:
           echo "$GH_TOKEN" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
           docker push -q "$IMAGE"
 
+  happy-hare:
+    # The pinned Happy Hare takes the patch series, and the patched tree reads the Box config
+    # as intended
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref || github.sha }}
+      - name: Happy Hare + q2-offload patches
+        run: scripts/prepare-happy-hare.sh "$RUNNER_TEMP/happy-hare"
+      - name: Happy Hare patch tests
+        run: python3 tests/happy-hare/test_led_animation.py "$RUNNER_TEMP/happy-hare"
+
   firmware:
     runs-on: ubuntu-24.04
     steps:

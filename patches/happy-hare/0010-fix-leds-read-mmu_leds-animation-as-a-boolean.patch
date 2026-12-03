@@ -1,0 +1,29 @@
+From 166fa688c63496a4cad4c225a38b01f28f962fd3 Mon Sep 17 00:00:00 2001
+From: Cedric Hauber <hauber.c@gmail.com>
+Date: Thu, 3 Dec 2026 11:49:49 +0100
+Subject: [PATCH] fix(leds): read [mmu_leds] animation as a boolean
+
+Backport of the LED part of upstream 83dbce29 (#1554), which the pinned
+release does not have yet. config.get() returned the string 'False', which
+is true, so 'animation: False' left every LED effect running: a frame every
+1/frame_rate s, each scheduled 100 ms ahead on the unit's MCU.
+---
+ extras/mmu/unit/mmu_leds.py | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/extras/mmu/unit/mmu_leds.py b/extras/mmu/unit/mmu_leds.py
+index e5822929..0c332ce6 100644
+--- a/extras/mmu/unit/mmu_leds.py
++++ b/extras/mmu/unit/mmu_leds.py
+@@ -118,7 +118,7 @@ class MmuLeds:
+ 
+         # Read default effects for each segment and other options
+         self.enabled = config.get('enabled', True)
+-        self.animation = config.get('animation', True)
++        self.animation = config.getboolean('animation', True)
+         self.exit_effect = config.get('exit_effect', 'gate_status')
+         self.entry_effect = config.get('entry_effect', 'filament_color')
+         self.status_effect = config.get('status_effect', 'filament_color')
+-- 
+2.54.0 (Apple Git-157)
+
