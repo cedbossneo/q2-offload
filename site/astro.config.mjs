@@ -45,7 +45,7 @@ export default defineConfig({
         {
           label: 'Reference',
           collapsed: true,
-          items: ['docs/reference/slicer-gcode', 'docs/reference/older-installs', 'docs/reference/failure-detection', 'docs/reference/repository', 'docs/reference/credits'],
+          items: ['docs/reference/slicer-gcode', 'docs/reference/bed-mesh', 'docs/reference/older-installs', 'docs/reference/failure-detection', 'docs/reference/repository', 'docs/reference/credits'],
         },
       ],
     }),

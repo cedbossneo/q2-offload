@@ -29,6 +29,8 @@ SKIPS = {"bed_mesh": ["SKIP_BED_MESH", "SKIP_MESH", "SKIP_BED_LEVELING", "NO_BED
          "nozzle_clean": ["SKIP_NOZZLE_CLEAN", "SKIP_CLEAN", "NO_CLEAN"],
          "purge": ["SKIP_PURGE", "SKIP_PRIME", "NO_PURGE", "NO_PRIME", "DISABLE_PRIMING"]}
 LOOKBACK = 500
+# Without [bed_mesh] in the settings: Klipper's adaptive mesh, bicubic
+MESH = "BED_MESH_CALIBRATE ADAPTIVE=1 ADAPTIVE_MARGIN=10 ALGORITHM=bicubic"
 
 
 def macro():
@@ -93,14 +95,14 @@ def test_every_bed_mesh_and_cleaning_step_follows_its_option():
 def test_default_print_start_cleans_and_probes():
     lines = render()
     assert "NOZZLE_WIPE HOTEND=220" in lines and lines.count("G28") == 2
-    assert lines.index("BED_MESH_CALIBRATE ADAPTIVE=1 ADAPTIVE_MARGIN=10") < lines.index("BED_MESH_PROFILE SAVE=ADAPTIVE")
+    assert lines.index(MESH) < lines.index("BED_MESH_PROFILE SAVE=ADAPTIVE")
 
 
 def test_skip_nozzle_clean_drops_the_wipe_and_the_second_homing():
     lines = render(SKIP_NOZZLE_CLEAN="1")
     assert not [line for line in lines if line.startswith("NOZZLE_WIPE")]
     assert lines.count("G28") == 1 and "M104 S150" in lines
-    assert "BED_MESH_CALIBRATE ADAPTIVE=1 ADAPTIVE_MARGIN=10" in lines
+    assert MESH in lines
 
 
 def test_skip_bed_mesh_reuses_the_active_mesh():
@@ -117,7 +119,7 @@ def test_skip_bed_mesh_reuses_the_last_prints_mesh():
 
 def test_skip_bed_mesh_without_a_mesh_probes_anyway():
     lines = render(SKIP_BED_MESH="1")
-    assert "BED_MESH_CALIBRATE ADAPTIVE=1 ADAPTIVE_MARGIN=10" in lines
+    assert MESH in lines
     assert [line for line in lines if "probing one anyway" in line]
 
 

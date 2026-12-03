@@ -24,7 +24,9 @@ and its drying, and the dialogs q2-offload opens (a new spool's calibration, a f
   in use, else the last print's: fine for a reprint of the same part. When there is none, the
   bed is probed anyway.
 - **Preparation.** While `PRINT_START` runs, a checklist shows each step: homing, cleaning,
-  heating, Z tilt, bed mesh, loading the filament.
+  heating, Z tilt, bed mesh, loading the filament. If the mesh shows a bump or a lifted sheet, a
+  notification says so and the print goes on: check under and on the sheet
+  ([Bed mesh](../reference/bed-mesh.md#when-the-warning-shows)).
 - **After a power cut**, it asks **Resume interrupted print?**: **Resume** runs q2-offload's
   power-loss recovery, **Discard** forgets it. Mainsail's console offers the same choice.
 - **Install Helper Macros**, in its Advanced panel, is not needed: q2-offload installs and
