@@ -40,6 +40,12 @@ jobs:
           for t in tests/detect/test_*.py; do python3 "$t" || exit 1; done
       - name: pages
         run: node --test tests/web/*.test.mjs
+      - name: release tags
+        # No v* tag shares a commit with another tag: Moonraker would see only one of them
+        run: |
+          tests/release/test_tag_release.sh
+          git fetch -q --tags origin
+          scripts/check-tags.sh
 
   site:
     # The documentation and project page build, and no link in them is broken
