@@ -1,8 +1,10 @@
 name: Promote to stable
 
 # A version tested on a printer goes to the "stable" update channel: its beta tag
-# (vYYYY.MM.DD-beta.N, set by CI) gets a stable tag (vYYYY.MM.DD) on the same commit.
-# Moonraker on "stable" installs then offer it.
+# (vYYYY.MM.DD-beta.N, set by CI) gets a stable tag (vYYYY.MM.DD) on a release commit of
+# its own (same files as the beta), merged into main. Moonraker keeps one tag per commit,
+# so a stable tag on the beta's commit would go unseen. Moonraker on "stable" installs
+# then offer it.
 on:
   workflow_dispatch:
     inputs:
@@ -13,6 +15,11 @@ on:
 
 permissions:
   contents: write
+
+# Moves main: wait for a running daily upstream update instead of making it fail
+concurrency:
+  group: bump
+  cancel-in-progress: false
 
 jobs:
   promote:

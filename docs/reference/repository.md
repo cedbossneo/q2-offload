@@ -24,7 +24,12 @@ description: What is in the repository, how releases work, and where things live
 CI tags every passing version of `main` as a beta, `vYYYY.MM.DD-beta.N`: that is the `latest`
 channel. A beta tested on a printer is promoted to `vYYYY.MM.DD`, the `stable` channel:
 Actions → **Promote to stable** → Run workflow with its beta tag (empty: the latest beta), or
-`gh workflow run promote.yml -f tag=vYYYY.MM.DD-beta.N`.
+`gh workflow run promote.yml -f tag=vYYYY.MM.DD-beta.N`. The stable tag goes on a
+`release: vYYYY.MM.DD` commit of its own, with the beta's files, merged into `main`:
+Moonraker's update manager reads one tag per commit, so a stable tag sharing the beta's commit
+would not be offered. Firmware release tags (`fw-*`) sit on commits outside `main` for the
+same reason, and CI fails when a `v*` tag shares a commit with another tag
+(`scripts/check-tags.sh`).
 
 Every day, `bump.yml` moves every version pinned in `VERSIONS` to its latest upstream version
 (Klipper, Happy Hare, Moonraker, Katapult, autopa, the web clients, Spoolman, Obico's ML API,

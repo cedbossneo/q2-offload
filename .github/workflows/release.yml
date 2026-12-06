@@ -1,7 +1,8 @@
 name: Release firmware
 
 # Publish the MCU firmware for the current VERSIONS as release "fw-<klipper>-<patches hash>".
-# install.sh downloads exactly that release, so host Klipper and MCUs always match.
+# install.sh downloads exactly that release, so host Klipper and MCUs always match. Its tag
+# sits on a commit outside main (see Publish), out of sight of Moonraker's update manager.
 on:
   push:
     branches: [main]
@@ -68,5 +69,14 @@ jobs:
             cat dist/SHA256SUMS
             echo '```'
           } > notes.md
-          gh release create "fw-${id}" dist/* --target "$(git rev-parse HEAD)" \
+          # The fw-* tag goes on a commit of its own, outside main: Moonraker keeps one tag
+          # per commit, so on main it would hide the beta tag of the same commit (and git
+          # describe would pick it). Moonraker only reads tags merged into main, and
+          # install.sh finds the release by its name.
+          export GIT_AUTHOR_NAME=q2-offload-bot GIT_AUTHOR_EMAIL=q2-offload-bot@users.noreply.github.com
+          export GIT_COMMITTER_NAME="$GIT_AUTHOR_NAME" GIT_COMMITTER_EMAIL="$GIT_AUTHOR_EMAIL"
+          fw_commit="$(git commit-tree "HEAD^{tree}" -p HEAD -m "firmware fw-${id}")"
+          git tag "fw-${id}" "$fw_commit"
+          git push -q origin "refs/tags/fw-${id}"
+          gh release create "fw-${id}" dist/* --verify-tag \
             --title "Firmware ${id}" --notes-file notes.md
