@@ -64,8 +64,7 @@ Wi-Fi receive counter climbs while you ping the cable's address:
 cat /sys/class/net/wlan0/statistics/rx_packets   # twice, around a ping from the host
 ```
 
-Updates since this fix make the printer answer for an address only on the interface that
-owns it (`/etc/sysctl.d/90-q2-offload-arp.conf`); the router corrects itself within a few
-minutes. On an older install, turn the printer's Wi-Fi off, or run on the printer
-`sudo bash ~/q2-offload/q2-printer.sh arp-pin` after copying the new script there with
-`./install.sh update`. Then `FIRMWARE_RESTART`.
+`./install.sh update` makes the printer answer for an address only on the interface that
+owns it (`/etc/sysctl.d/90-q2-offload-arp.conf`, also applied right away); the router
+corrects itself within a few minutes. Turning the printer's Wi-Fi off works too. Then run
+`FIRMWARE_RESTART`.
