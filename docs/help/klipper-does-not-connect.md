@@ -50,3 +50,22 @@ journalctl -u NetworkManager | grep -i dhcp
 ```
 
 `q2-link-watch.log` also records the host's last link messages before each restart.
+
+### The printer has both a network cable and Wi-Fi
+
+When the printer board is on the same network through its cable and its Wi-Fi, the router
+can learn the Wi-Fi card for the cable's address: the links to the boards then come in over
+Wi-Fi, with tens of milliseconds of jitter, and "Timer too close" comes back at every start.
+The signs: `ping <printer>` from the host takes more than a millisecond or two, and the
+`srtt` values in the `Stats` lines of `klippy.log` stay above `0.005`. On the printer, the
+Wi-Fi receive counter climbs while you ping the cable's address:
+
+```sh
+cat /sys/class/net/wlan0/statistics/rx_packets   # twice, around a ping from the host
+```
+
+Updates since this fix make the printer answer for an address only on the interface that
+owns it (`/etc/sysctl.d/90-q2-offload-arp.conf`); the router corrects itself within a few
+minutes. On an older install, turn the printer's Wi-Fi off, or run on the printer
+`sudo bash ~/q2-offload/q2-printer.sh arp-pin` after copying the new script there with
+`./install.sh update`. Then `FIRMWARE_RESTART`.

@@ -58,5 +58,21 @@ SUDO_USER=mks bash $W/q2-printer.sh deploy-katapult main $W/deployer/mcu-deploye
 SUDO_USER=mks bash $W/q2-printer.sh deploy-katapult box $W/deployer/mmu-deployer.bin
 [ -e /dev/serial/by-id/usb-katapult_stm32f407xx_X-if00 ] && [ -e /dev/serial/by-id/usb-katapult_stm32f401xc_Y-if00 ] \
     || { echo "FAIL: deployers did not reach the bootloaders"; exit 1; }
+echo "== scenario 6: ARP answered only by the interface owning the address (Ethernet + Wi-Fi)"
+A=$(mktemp -d); mkdir -p $A/proc; echo 0 > $A/proc/arp_ignore; echo 0 > $A/proc/arp_announce
+Q2_SYSCTL_DIR=$A/sysctl.d Q2_PROC_NET_DIR=$A/proc SUDO_USER=mks bash $W/q2-printer.sh arp-pin
+[ "$(cat $A/proc/arp_ignore)" = 1 ] && [ "$(cat $A/proc/arp_announce)" = 2 ] || { echo "FAIL: ARP settings not applied now"; exit 1; }
+grep -qx "net.ipv4.conf.all.arp_ignore = 1" $A/sysctl.d/90-q2-offload-arp.conf \
+    && grep -qx "net.ipv4.conf.all.arp_announce = 2" $A/sysctl.d/90-q2-offload-arp.conf \
+    || { echo "FAIL: ARP settings not kept for the next boot"; exit 1; }
+# A read-only /proc (container, old kernel) still leaves the boot setting, without failing
+out="$(Q2_SYSCTL_DIR=$A/sysctl2.d Q2_PROC_NET_DIR=$A/missing SUDO_USER=mks bash $W/q2-printer.sh arp-pin)"; echo "$out"
+echo "$out" | grep -q "could not set arp_ignore now" && [ -s $A/sysctl2.d/90-q2-offload-arp.conf ] \
+    || { echo "FAIL: arp-pin without a writable /proc"; exit 1; }
+# Every update runs proxy-refresh: it must apply the ARP settings even when the unit is unchanged
+mkdir -p /etc/systemd/system; cp "$REPO/printer/q2-serial-proxy@.service" $W/; cp $W/q2-serial-proxy@.service /etc/systemd/system/
+echo 0 > $A/proc/arp_ignore
+Q2_SYSCTL_DIR=$A/sysctl.d Q2_PROC_NET_DIR=$A/proc SUDO_USER=mks bash $W/q2-printer.sh proxy-refresh
+[ "$(cat $A/proc/arp_ignore)" = 1 ] || { echo "FAIL: proxy-refresh does not apply the ARP settings"; exit 1; }
 echo "== flashtool calls"; cat /tmp/flashtool.log
 echo "flash simulation OK"

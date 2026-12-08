@@ -8,6 +8,7 @@
 #   q2-printer.sh stock-stop | stock-start
 #   q2-printer.sh proxies-start | proxies-stop
 #   q2-printer.sh proxy-refresh                    (install a newer proxy unit, restart the proxies)
+#   q2-printer.sh arp-pin                          (Ethernet + Wi-Fi: answer ARP only on the owning interface)
 #   q2-printer.sh katapult-status <main|thr|box>
 #   q2-printer.sh stock-check                      (can a first conversion run? flashes nothing)
 #   q2-printer.sh deploy-katapult <main|thr|box> <deployer.bin>
@@ -187,10 +188,35 @@ cmd_proxies_start() {
     info "proxies running (${PROXIES})"
 }
 
+# Ethernet and Wi-Fi on the same network: by default Linux answers ARP for the Ethernet
+# address from the Wi-Fi too, the router may keep the Wi-Fi MAC, and the MCU links then
+# come in over Wi-Fi (tens of ms of jitter: "Timer too close"). Answer ARP only from the
+# interface that owns the address, and announce it only from there. Applied now and at boot.
+ARP_SYSCTL_DIR="${Q2_SYSCTL_DIR:-/etc/sysctl.d}"
+ARP_PROC_DIR="${Q2_PROC_NET_DIR:-/proc/sys/net/ipv4/conf/all}"
+declare -A ARP_SETTINGS=([arp_ignore]=1 [arp_announce]=2)
+
+cmd_arp_pin() {
+    local key conf="${ARP_SYSCTL_DIR}/90-q2-offload-arp.conf"
+    mkdir -p "$ARP_SYSCTL_DIR"
+    {
+        echo '# q2-offload: answer ARP only on the interface that owns the address (Ethernet + Wi-Fi)'
+        for key in arp_ignore arp_announce; do
+            echo "net.ipv4.conf.all.${key} = ${ARP_SETTINGS[$key]}"
+        done
+    } > "$conf"
+    for key in arp_ignore arp_announce; do
+        echo "${ARP_SETTINGS[$key]}" 2>/dev/null > "${ARP_PROC_DIR}/${key}" \
+            || info "could not set ${key} now (applied at the next boot)"
+    done
+    info "ARP answered only by the interface owning the address (${conf})"
+}
+
 # An update brings a newer proxy unit: install it and restart the proxies, nothing if unchanged.
 cmd_proxy_refresh() {
     local unit=/etc/systemd/system/q2-serial-proxy@.service
     [ -f "$unit" ] || die "the proxies are not set up yet (./install.sh printer)"
+    cmd_arp_pin
     if cmp -s "${WORK}/q2-serial-proxy@.service" "$unit"; then
         info "proxy unit up to date"
         return 0
@@ -448,6 +474,7 @@ cmd_helixscreen_update() {
 
 cmd_setup() {
     cmd_proxy_install "${1:?klipper host ip}"
+    cmd_arp_pin
     cmd_stock_stop
     cmd_proxies_start
     cmd_sudoers
@@ -471,6 +498,7 @@ case "$sub" in
     proxies-start) cmd_proxies_start ;;
     proxies-stop) cmd_proxies_stop ;;
     proxy-refresh) cmd_proxy_refresh ;;
+    arp-pin) cmd_arp_pin ;;
     katapult-status) cmd_katapult_status "$@" ;;
     stock-check) cmd_stock_check "$@" ;;
     deploy-katapult) cmd_deploy_katapult "$@" ;;
@@ -481,5 +509,5 @@ case "$sub" in
     status) cmd_status ;;
     helixscreen-restart) systemctl restart helixscreen ;;
     helixscreen-update) cmd_helixscreen_update "$@" ;;
-    *) sed -n '2,20p' "$0"; exit 2 ;;
+    *) sed -n '2,21p' "$0"; exit 2 ;;
 esac
