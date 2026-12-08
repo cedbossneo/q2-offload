@@ -225,11 +225,12 @@ class Q2Calibration:
             await self._console(f"{name}: pressure advance {settings['pressure_advance']} measured before, "
                                 "a new value replaces it")
         try:
-            # QUEUED=1: the spool is waiting now, SPOOL_PA_CALIBRATE does not call back here
+            # QUEUED=1: the spool is waiting now, SPOOL_PA_CALIBRATE does not call back here.
+            # TRIES=1: a run stopped half way is not picked up by the next print's start
             await self.klippy.run_gcode(
                 f"_SPOOL_PA_PENDING_SET SPOOL={spool_id} FILAMENT={spool['filament']['id']} TEMP={temp} "
                 f"FLOW={flow or settings['flow_ratio']:.3f} MATERIAL=\"{quote(settings['material'])}\" "
-                f"NAME=\"{name}\"\nSPOOL_PA_CALIBRATE SPOOL={spool_id} QUEUED=1" + (" MAXFLOW=1" if maxflow else ""))
+                f"NAME=\"{name}\" TRIES=1\nSPOOL_PA_CALIBRATE SPOOL={spool_id} QUEUED=1" + (" MAXFLOW=1" if maxflow else ""))
         except Exception as e:
             # Klipper shows why (a failed sweep stops the macro): the spool stays waiting
             logging.info(f"q2_calibration: spool {spool_id}: calibration stopped ({e})")

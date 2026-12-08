@@ -201,7 +201,7 @@ def test_calibrate_by_hand_queues_a_measured_spool_with_the_offer_settings():
     gcode = server.components["klippy_apis"].gcode
     assert gcode[0].startswith("RESPOND PREFIX=q2") and "0.0451 measured before, a new value replaces it" in gcode[0]
     assert gcode[1] == ('_SPOOL_PA_PENDING_SET SPOOL=22 FILAMENT=16 TEMP=255 FLOW=0.965 MATERIAL="PETG" '
-                        'NAME="Sunlu Green 2"\nSPOOL_PA_CALIBRATE SPOOL=22 QUEUED=1')
+                        'NAME="Sunlu Green 2" TRIES=1\nSPOOL_PA_CALIBRATE SPOOL=22 QUEUED=1')
     assert len(gcode) == 2
 
 
@@ -209,7 +209,7 @@ def test_calibrate_by_hand_falls_back_to_the_generic_preset_and_takes_overrides(
     q2, server, http = component([spool(material="PLA", temp=None)])
     run(server, "q2_pa_calibrate", spool_id=22, gate=1, maxflow=1, temp=0, flow=0.0)
     assert server.components["klippy_apis"].gcode == [
-        '_SPOOL_PA_PENDING_SET SPOOL=22 FILAMENT=16 TEMP=220 FLOW=0.980 MATERIAL="PLA" NAME="Sunlu Green 2"\n'
+        '_SPOOL_PA_PENDING_SET SPOOL=22 FILAMENT=16 TEMP=220 FLOW=0.980 MATERIAL="PLA" NAME="Sunlu Green 2" TRIES=1\n'
         'SPOOL_PA_CALIBRATE SPOOL=22 QUEUED=1 MAXFLOW=1']
     q2, server, http = component([spool()])
     run(server, "q2_pa_calibrate", spool_id=22, gate=1, maxflow=0, temp=245, flow=0.97)
