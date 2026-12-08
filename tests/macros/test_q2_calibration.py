@@ -186,6 +186,52 @@ def test_klippy_ready_turns_the_offers_on():
         "SET_GCODE_VARIABLE MACRO=_SPOOL_PA_VARS VARIABLE=enabled VALUE=True"]
 
 
+def test_store_replaces_a_value_measured_before():
+    q2, server, http = component([spool(extra={"orca_pressure_advance": '"0.0451"'})], fields=list(comp.NEW_FIELDS))
+    run(server, "q2_pa_store", spool_id=22, pa=0.052)
+    patch = [body for method, url, body in http.requests if method == "PATCH"]
+    assert patch == [{"extra": {"orca_pressure_advance": json.dumps("0.0520"),
+                                "orca_enable_pressure_advance": json.dumps("1")}}]
+
+
+def test_calibrate_by_hand_queues_a_measured_spool_with_the_offer_settings():
+    q2, server, http = component([spool(extra={"orca_filament_flow_ratio": "0.965",
+                                                "orca_pressure_advance": '"0.0451"'})])
+    run(server, "q2_pa_calibrate", spool_id=22, gate=1, maxflow=0, temp=0, flow=0.0)
+    gcode = server.components["klippy_apis"].gcode
+    assert gcode[0].startswith("RESPOND PREFIX=q2") and "0.0451 measured before, a new value replaces it" in gcode[0]
+    assert gcode[1] == ('_SPOOL_PA_PENDING_SET SPOOL=22 FILAMENT=16 TEMP=255 FLOW=0.965 MATERIAL="PETG" '
+                        'NAME="Sunlu Green 2"\nSPOOL_PA_CALIBRATE SPOOL=22 QUEUED=1')
+    assert len(gcode) == 2
+
+
+def test_calibrate_by_hand_falls_back_to_the_generic_preset_and_takes_overrides():
+    q2, server, http = component([spool(material="PLA", temp=None)])
+    run(server, "q2_pa_calibrate", spool_id=22, gate=1, maxflow=1, temp=0, flow=0.0)
+    assert server.components["klippy_apis"].gcode == [
+        '_SPOOL_PA_PENDING_SET SPOOL=22 FILAMENT=16 TEMP=220 FLOW=0.980 MATERIAL="PLA" NAME="Sunlu Green 2"\n'
+        'SPOOL_PA_CALIBRATE SPOOL=22 QUEUED=1 MAXFLOW=1']
+    q2, server, http = component([spool()])
+    run(server, "q2_pa_calibrate", spool_id=22, gate=1, maxflow=0, temp=245, flow=0.97)
+    assert server.components["klippy_apis"].gcode[-1].startswith(
+        '_SPOOL_PA_PENDING_SET SPOOL=22 FILAMENT=16 TEMP=245 FLOW=0.970 ')
+
+
+def test_calibrate_by_hand_errors_are_clear():
+    q2, server, http = component([spool(temp=None)])
+    no_temp = q2._settings
+    q2._settings = lambda s: dict(no_temp(s), temperature=None)
+    for kwargs in ({"spool_id": 99}, {"spool_id": 22}, {"spool_id": 22, "temp": 500},
+                   {"spool_id": 22, "temp": 240, "flow": 3.0}):
+        run(server, "q2_pa_calibrate", gate=1, **kwargs)
+    gcode = server.components["klippy_apis"].gcode
+    assert len(gcode) == 4 and all(g.startswith('RESPOND TYPE=error MSG="SPOOL_PA_CALIBRATE: ') for g in gcode), gcode
+    assert "spool 99: no settings from Spoolman" in gcode[0]
+    assert "no nozzle temperature in Spoolman, give one with TEMP=" in gcode[1]
+    assert "TEMP=500 is outside" in gcode[2] and "FLOW=3 is outside" in gcode[3]
+    assert not [m for m, *_ in http.requests if m == "PATCH"]
+
+
 FLOW_OK = ("...steps...\n" + comp.FLOW_RESULT_PREFIX + json.dumps({
     "max_flow": 18.8, "recommended": 16.5, "at_least": False, "stop": "force",
     "message": "the next step could pass 1800 g", "highest_force": 1575}) + "\n")
@@ -214,6 +260,13 @@ def test_flow_prepares_the_spool_runs_the_test_and_saves_the_recommended_speed()
     assert "_SPOOL_PA_WIPE TEMP=255\nM104 S0" in gcode
     assert gcode[-1].startswith('_SPOOL_PA_NOTICE ERROR=0 TITLE="Max flow saved" MSG="Sunlu Green 2: max '
                                 'volumetric speed 16.5 mm3/s saved in Spoolman (max flow 18.8 mm3/s, the force')
+
+
+def test_flow_runs_at_the_waiting_spool_temperature():
+    q2, server, http, calls = flow_component()
+    run(server, "q2_flow_calibrate", spool_id=22, gate=1, then_pa=1, temp=245)
+    assert server.components["klippy_apis"].gcode[0].startswith("_SPOOL_PREPARE SPOOL=22 GATE=1 TEMP=245 ")
+    assert calls[0][0] == 245
 
 
 def test_flow_then_pressure_advance_sweeps_under_the_max():

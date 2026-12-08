@@ -139,7 +139,7 @@ def test_calibrate_runs_on_the_spool_gate_with_the_material_range():
 
 def test_calibrate_with_max_flow_hands_over_to_the_component():
     run = Run("gcode_macro SPOOL_PA_CALIBRATE", {"SPOOL": "22", "MAXFLOW": "1"}, printer(pending={22: ENTRY}))
-    assert run.remote == [("q2_flow_calibrate", {"spool_id": 22, "gate": 1, "then_pa": 1})]
+    assert run.remote == [("q2_flow_calibrate", {"spool_id": 22, "gate": 1, "then_pa": 1, "temp": 255})]
     assert "_SPOOL_PA_RUN" not in names(run)
     # At the start of a print there is no max flow test: the pressure advance runs alone
     run = Run("gcode_macro SPOOL_PA_CALIBRATE", {"SPOOL": "22", "MAXFLOW": "1", "PRINT": "1"},
@@ -165,13 +165,51 @@ def test_flow_calibrate_runs_for_a_spool_in_a_slot_when_idle():
         assert run.remote == [] and run.commands[-1][1].get("TYPE") == "error", run.lines
 
 
-def test_calibrate_refuses_during_a_print_unknown_spools_and_spools_out_of_the_box():
-    for state, params, pending in (("printing", {"SPOOL": "22"}, {22: ENTRY}),
-                                   ("standby", {"SPOOL": "22"}, {}),
-                                   ("standby", {"SPOOL": "40"}, {40: ENTRY})):
-        run = Run("gcode_macro SPOOL_PA_CALIBRATE", params, printer(state=state, pending=pending))
-        assert "_SPOOL_PA_RUN" not in names(run)
+def test_calibrate_refuses_during_a_print_spools_out_of_the_box_and_unknown_spools_without_the_component():
+    for state, params, pending, enabled in (("printing", {"SPOOL": "22"}, {22: ENTRY}, True),
+                                            ("printing", {"SPOOL": "31"}, {}, True),
+                                            ("standby", {"SPOOL": "40"}, {40: ENTRY}, True),
+                                            ("standby", {"SPOOL": "40"}, {}, True),
+                                            ("standby", {"SPOOL": "22"}, {}, False),
+                                            ("standby", {"SPOOL": "22", "TEMP": "240"}, {22: ENTRY}, False)):
+        run = Run("gcode_macro SPOOL_PA_CALIBRATE", params, printer(state=state, pending=pending, enabled=enabled))
+        assert "_SPOOL_PA_RUN" not in names(run) and run.remote == [], run.lines
         assert run.commands[-1][1].get("TYPE") == "error", run.lines
+    out = Run("gcode_macro SPOOL_PA_CALIBRATE", {"SPOOL": "40"}, printer())
+    assert "not in a Box slot" in out.commands[-1][1]["MSG"]
+    off = Run("gcode_macro SPOOL_PA_CALIBRATE", {"SPOOL": "22"}, printer(enabled=False))
+    assert "needs Spoolman and the q2_calibration component" in off.commands[-1][1]["MSG"]
+
+
+def test_calibrate_a_spool_not_waiting_asks_the_component_for_its_settings():
+    # A spool in a slot, measured before or never offered (spool 29 is in slot 4)
+    run = Run("gcode_macro SPOOL_PA_CALIBRATE", {"SPOOL": "29"}, printer(pending={22: ENTRY}))
+    assert run.remote == [("q2_pa_calibrate", {"spool_id": 29, "gate": 3, "maxflow": 0, "temp": 0, "flow": 0.0})]
+    assert "_SPOOL_PA_RUN" not in names(run)
+    run = Run("gcode_macro SPOOL_PA_CALIBRATE", {"SPOOL": "29", "MAXFLOW": "1", "TEMP": "245", "FLOW": "0.97"},
+              printer())
+    assert run.remote == [("q2_pa_calibrate", {"spool_id": 29, "gate": 3, "maxflow": 1, "temp": 245, "flow": 0.97})]
+
+
+def test_calibrate_overrides_go_through_the_component_even_for_a_waiting_spool():
+    run = Run("gcode_macro SPOOL_PA_CALIBRATE", {"SPOOL": "22", "TEMP": "245"}, printer(pending={22: ENTRY}))
+    assert run.remote == [("q2_pa_calibrate", {"spool_id": 22, "gate": 1, "maxflow": 0, "temp": 245, "flow": 0.0})]
+
+
+def test_calibrate_queued_by_the_component_runs_and_never_loops_back():
+    run = Run("gcode_macro SPOOL_PA_CALIBRATE", {"SPOOL": "29", "QUEUED": "1"}, printer(pending={29: ENTRY}))
+    assert run.remote == [] and run.commands[-1][0] == "_SPOOL_PA_RUN"
+    run = Run("gcode_macro SPOOL_PA_CALIBRATE", {"SPOOL": "29", "QUEUED": "1", "MAXFLOW": "1"},
+              printer(pending={29: ENTRY}))
+    assert run.remote == [("q2_flow_calibrate", {"spool_id": 29, "gate": 3, "then_pa": 1, "temp": 255})]
+    # Not saved as waiting: an error, not another call to the component
+    run = Run("gcode_macro SPOOL_PA_CALIBRATE", {"SPOOL": "29", "QUEUED": "1"}, printer())
+    assert run.remote == [] and "is not waiting" in run.commands[-1][1]["MSG"]
+
+
+def test_print_start_never_calibrates_a_spool_that_is_not_waiting():
+    run = Run("gcode_macro SPOOL_PA_CALIBRATE", {"SPOOL": "29", "PRINT": "1"}, printer(state="printing"))
+    assert run.remote == [] and run.commands[-1][1].get("TYPE") == "error"
 
 
 def test_prepare_loads_the_gate_and_heats_over_the_chute():

@@ -30,8 +30,8 @@ fits your prints. Once saved:
 
 > [!NOTE]
 > A result at the very edge of the range tried for the material is not saved: the
-> measurement didn't find a clear best value. The spool stays waiting, and
-> `SPOOL_PA_CALIBRATE SPOOL=<id>` tries again. At the start of a print it is only tried once.
+> measurement didn't find a clear best value. `SPOOL_PA_CALIBRATE SPOOL=<id>` tries again
+> ([by hand](#any-filament-by-hand)); at the start of a print it is only tried once.
 
 ## Max flow
 
@@ -59,9 +59,17 @@ is then measured at a flow under it.
 
 ## Any filament, by hand
 
-Open `http://<host>/autopa/`, load the filament and run a **Sweep**. autopa measures with the
-load cell and can remember the value per filament. `SPOOL_FLOW_CALIBRATE SPOOL=<id>` measures
-the max flow of a spool in a Box slot.
+`SPOOL_PA_CALIBRATE SPOOL=<Spoolman id>` measures the pressure advance of any spool in a Box
+slot, whether its filament was measured before or not (not during a print). It runs at the
+same temperature and flow ratio as for a new spool, and the new value replaces the old one in
+Spoolman. Add:
+
+- `MAXFLOW=1` to measure the [max flow](#max-flow) first;
+- `TEMP=<C>` or `FLOW=<ratio>` to use another temperature or flow ratio, for example
+  `SPOOL_PA_CALIBRATE SPOOL=31 TEMP=230 FLOW=0.98`.
+
+`SPOOL_FLOW_CALIBRATE SPOOL=<id>` measures only the max flow. For a filament that is not in a
+Box slot, open `http://<host>/autopa/`, load it and run a **Sweep**.
 
 <details>
 <summary>Where the temperature and flow ratio come from</summary>
