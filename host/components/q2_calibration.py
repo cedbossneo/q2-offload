@@ -9,6 +9,10 @@
 # the value goes to the filament in Spoolman, where the next spool of that filament and the
 # OrcaSlicer presets pick it up.
 #
+# By hand (q2_pa_calibrate): SPOOL_PA_CALIBRATE on a spool in a Box slot that is not waiting reads
+# the same settings (TEMP= and FLOW= override them), adds it to the waiting spools and runs it,
+# measured before or not: the new value replaces the filament's.
+#
 # Max flow (optional, q2_flow_calibrate): loads and heats the spool (_SPOOL_PREPARE), runs
 # scripts/flow-test.py, saves the recommended max volumetric speed on the filament in Spoolman
 # (orca_filament_max_volumetric_speed, which the presets pick up), then either wipes and shows
@@ -41,6 +45,8 @@ FLOW_STOPS = {"force": "the force limit stopped the test there",
               "limit": "above it the filament no longer melts fully",
               "end": "the end of the test, the real max is higher"}
 DEFAULT_FLOW_RATIO = 1.0
+TEMP_RANGE = (150, 350)        # accepted TEMP= override (C)
+FLOW_RATIO_RANGE = (0.5, 1.5)  # accepted FLOW= override
 PA_DECIMALS = 4
 
 
@@ -134,6 +140,7 @@ class Q2Calibration:
         self.presets = load_presets_module()
         self.server.register_remote_method("q2_pa_spool_created", self._spool_created)
         self.server.register_remote_method("q2_pa_store", self._store)
+        self.server.register_remote_method("q2_pa_calibrate", self._calibrate)
         self.server.register_remote_method("q2_flow_calibrate", self._flow_calibrate)
         self._flow_busy = False
         self.server.register_event_handler("server:klippy_ready", self._klippy_ready)
@@ -185,6 +192,49 @@ class Q2Calibration:
             f"FLOW={settings['flow_ratio']:.3f} MATERIAL=\"{quote(settings['material'])}\" "
             f"NAME=\"{name}\"")
 
+    async def _error(self, msg: str) -> None:
+        logging.info(f"q2_calibration: {msg}")
+        await self.klippy.run_gcode(f"RESPOND TYPE=error MSG=\"SPOOL_PA_CALIBRATE: {quote(msg)}\"")
+
+    async def _calibrate(self, spool_id: int, gate: int = -1, maxflow: int = 0,
+                         temp: int = 0, flow: float = 0) -> None:
+        self.server.get_event_loop().create_task(
+            self._queue(int(spool_id), bool(int(maxflow)), int(temp), float(flow)))
+
+    async def _queue(self, spool_id: int, maxflow: bool, temp: int, flow: float) -> None:
+        """SPOOL_PA_CALIBRATE by hand on a spool that is not waiting (or with TEMP=/FLOW=): the
+        settings _offer would use, into the waiting spools, then the calibration."""
+        if temp and not TEMP_RANGE[0] <= temp <= TEMP_RANGE[1]:
+            await self._error(f"TEMP={temp} is outside {TEMP_RANGE[0]}-{TEMP_RANGE[1]} C")
+            return
+        if flow and not FLOW_RATIO_RANGE[0] <= flow <= FLOW_RATIO_RANGE[1]:
+            await self._error(f"FLOW={flow:g} is outside {FLOW_RATIO_RANGE[0]:g}-{FLOW_RATIO_RANGE[1]:g}")
+            return
+        try:
+            spool = await self._get_spool(spool_id)
+            settings = await self.server.get_event_loop().run_in_thread(self._settings, spool)
+        except Exception as e:
+            await self._error(f"spool {spool_id}: no settings from Spoolman ({e})")
+            return
+        name = spool_name(spool)
+        temp = temp or settings["temperature"]
+        if not temp:
+            await self._error(f"{name}: no nozzle temperature in Spoolman, give one with TEMP=")
+            return
+        if settings["pressure_advance"] is not None:
+            await self._console(f"{name}: pressure advance {settings['pressure_advance']} measured before, "
+                                "a new value replaces it")
+        try:
+            # QUEUED=1: the spool is waiting now, SPOOL_PA_CALIBRATE does not call back here.
+            # TRIES=1: a run stopped half way is not picked up by the next print's start
+            await self.klippy.run_gcode(
+                f"_SPOOL_PA_PENDING_SET SPOOL={spool_id} FILAMENT={spool['filament']['id']} TEMP={temp} "
+                f"FLOW={flow or settings['flow_ratio']:.3f} MATERIAL=\"{quote(settings['material'])}\" "
+                f"NAME=\"{name}\" TRIES=1\nSPOOL_PA_CALIBRATE SPOOL={spool_id} QUEUED=1" + (" MAXFLOW=1" if maxflow else ""))
+        except Exception as e:
+            # Klipper shows why (a failed sweep stops the macro): the spool stays waiting
+            logging.info(f"q2_calibration: spool {spool_id}: calibration stopped ({e})")
+
     async def _store(self, spool_id: int, pa: float) -> None:
         self.server.get_event_loop().create_task(self._save(int(spool_id), float(pa)))
 
@@ -212,8 +262,9 @@ class Q2Calibration:
                            f"{spool_name(spool)}: pressure advance {value} saved in Spoolman. "
                            "OrcaSlicer presets follow within a minute")
 
-    async def _flow_calibrate(self, spool_id: int, gate: int = -1, then_pa: int = 0) -> None:
-        self.server.get_event_loop().create_task(self._flow(int(spool_id), int(gate), bool(int(then_pa))))
+    async def _flow_calibrate(self, spool_id: int, gate: int = -1, then_pa: int = 0, temp: int = 0) -> None:
+        self.server.get_event_loop().create_task(
+            self._flow(int(spool_id), int(gate), bool(int(then_pa)), int(temp)))
 
     async def _run_flow_test(self, temp: int, status: str) -> str:
         """scripts/flow-test.py, non-interactive; its output (the last line is the result)."""
@@ -223,24 +274,25 @@ class Q2Calibration:
         out, _ = await proc.communicate()
         return out.decode(errors="replace")
 
-    async def _flow(self, spool_id: int, gate: int, then_pa: bool) -> None:
+    async def _flow(self, spool_id: int, gate: int, then_pa: bool, temp: int = 0) -> None:
         if self._flow_busy:
             await self._console("a max flow test is already running")
             return
         self._flow_busy = True
         try:
-            await self._flow_run(spool_id, gate, then_pa)
+            await self._flow_run(spool_id, gate, then_pa, temp)
         finally:
             self._flow_busy = False
 
-    async def _flow_run(self, spool_id: int, gate: int, then_pa: bool) -> None:
+    async def _flow_run(self, spool_id: int, gate: int, then_pa: bool, temp: int = 0) -> None:
+        """temp: the waiting spool's (SPOOL_PA_CALIBRATE MAXFLOW=1), else the filament's."""
         try:
             spool = await self._get_spool(spool_id)
             settings = await self.server.get_event_loop().run_in_thread(self._settings, spool)
         except Exception as e:
             await self._console(f"spool {spool_id}: no max flow test ({e})")
             return
-        name, temp = spool_name(spool), settings["temperature"]
+        name, temp = spool_name(spool), temp or settings["temperature"]
         if not temp:
             await self._console(f"{name}: no nozzle temperature in Spoolman, max flow test skipped")
             return
