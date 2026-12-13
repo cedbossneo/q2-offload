@@ -767,6 +767,7 @@ host_install_all() {
     host_retire_printguard
     host_detect
     host_services
+    host_system_updates
 }
 
 # Default title and dashboard layout of Mainsail and Fluidd (config/ui/<client>.json), stored

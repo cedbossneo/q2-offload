@@ -34,3 +34,5 @@ echo "== unattended update, user phase (what Moonraker triggers)"
 as_q2 './install.sh _update-user --unattended --ci && scripts/validate-config.sh ~/dist'
 echo "== a config file edited by hand is kept, listed, and taken back with use-new"
 as_q2 'tests/host/kept-configs.sh && scripts/validate-config.sh ~/dist'
+echo "== automatic OS updates leave the printer services alone (needrestart)"
+bash /home/q2/q2-offload/tests/host/needrestart.sh
