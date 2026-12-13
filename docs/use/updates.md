@@ -29,6 +29,19 @@ cd ~/q2-offload && ./install.sh flash
 It checks each board before writing and asks you to type `FLASH`. Until then, Klipper stays on
 the version the boards have.
 
+## System updates
+
+The host's automatic security updates (unattended-upgrades) stay on. On Ubuntu Server they
+are followed by needrestart, which restarts the services using an updated library: that ended
+prints. The installer tells needrestart to leave Klipper, Moonraker and the `q2-*` services
+alone (`/etc/needrestart/conf.d/q2-offload.conf`). They keep running on the old library until
+their next restart: restart Klipper, or reboot the host, after a print.
+
+- The operating system packages are also listed in the update manager of Mainsail and
+  Fluidd, which, like every update from there, refuses to run during a print.
+- Automatic reboots after updates are off by default on Debian and Ubuntu. If you turned them
+  on (`Unattended-Upgrade::Automatic-Reboot`), a reboot during a print ends it.
+
 ## Stable or latest
 
 The installer asked which versions to offer:

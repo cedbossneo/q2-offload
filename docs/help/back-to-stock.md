@@ -145,3 +145,6 @@ active, Klipper ready with the three Qidi versions, the stock screen back.
   none for the Box); not provided.
 - **The trampoline** is 32 bytes in front of Qidi's image, between Katapult and Qidi's firmware.
   Converting again with q2-offload overwrites it like any application.
+- **On the Klipper host**, needrestart keeps skipping Klipper, Moonraker and the `q2-*`
+  services after OS updates. To go back to its default:
+  `sudo rm -f /etc/needrestart/conf.d/q2-offload.conf`.

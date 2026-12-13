@@ -49,6 +49,7 @@ if [ "$UNATTENDED" = 1 ] && [ "$(id -u)" = 0 ]; then
 fi
 . "${Q2_ROOT}/scripts/lib.sh"
 . "${Q2_ROOT}/scripts/host.sh"
+. "${Q2_ROOT}/scripts/host-system.sh"
 . "${Q2_ROOT}/scripts/remote.sh"
 . "${Q2_ROOT}/scripts/verify.sh"
 . "${Q2_ROOT}/scripts/calibrate.sh"
@@ -349,6 +350,7 @@ do_update_unattended() {
     host_retire_printguard
     if has detect; then host_obico_ml_api; else host_drop_obico_ml_api; fi
     host_services
+    host_system_updates
     systemctl restart klipper
     systemctl restart q2-link-watch
     has detect && systemctl restart q2-detect

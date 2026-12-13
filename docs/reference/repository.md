@@ -14,7 +14,7 @@ description: What is in the repository, how releases work, and where things live
 | `config/klipper/` | Klipper configuration and macros for the Q2 |
 | `config/happy-hare/` | Happy Hare menuconfig for the Qidi Box and Q2, and the settings applied on top of it (`overrides.cfg`) |
 | `slicer/orca/` | OrcaSlicer presets and the Q2 Spool Presets plugin |
-| `host/`, `printer/` | systemd units, nginx, Moonraker config and components, printer board helper |
+| `host/`, `printer/` | systemd units, nginx, Moonraker config and components, needrestart drop-in, printer board helper |
 | `detect/`, `web/` | the failure detection service, the Box drying and failure detection pages |
 | `install.sh`, `scripts/` | installer, firmware build, validation, upstream bump |
 | `docs/` | this documentation; `site/` builds it with the project page |
