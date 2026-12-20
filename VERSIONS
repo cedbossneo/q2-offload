@@ -41,7 +41,7 @@ KIAUH_BRANCH=master
 KIAUH_REF=8f5b21280c1e6be6963a7add63484a35c49d8d94
 
 MAINSAIL_VERSION=v2.19.0
-FLUIDD_VERSION=v1.38.2
+FLUIDD_VERSION=v1.39.0
 # HelixScreen on the printer touchscreen: install.sh installs this release on the printer
 # board and moves it there at every update (never back to an older one the user chose).
 HELIXSCREEN_REPO=prestonbrown/helixscreen
