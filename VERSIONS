@@ -4,19 +4,19 @@
 # Klipper (host + MCU firmware are always built from this exact tree + patches/klipper)
 KLIPPER_REPO=https://github.com/Klipper3d/klipper.git
 KLIPPER_BRANCH=master
-KLIPPER_REF=9ef7a5b018ce7e5c35ea1a5f25ffe332d9bf9247
+KLIPPER_REF=f80637c298f8cfe7bf4c3fe57b5dbf7d40266e19
 
 # Happy Hare (MMU software for the Qidi Box) + patches/happy-hare. Follows its GitHub
 # releases (its main branch moves with every merge): HAPPY_HARE_REF is the release's commit.
 # A commit set by hand, ahead of the latest release (e.g. on development, with our merged
 # changes), is kept until a release contains it (scripts/bump.sh).
 HAPPY_HARE_REPO=https://github.com/moggieuk/Happy-Hare.git
-HAPPY_HARE_RELEASE=development@8bbd6f9
-HAPPY_HARE_REF=8bbd6f9e612bfaaa988796e0d205f353c51d87b4
+HAPPY_HARE_RELEASE=v4.3.0
+HAPPY_HARE_REF=b7c0a351c8dec7ff7f0c3a1dfb3b0ca94112703a
 
 MOONRAKER_REPO=https://github.com/Arksine/moonraker.git
 MOONRAKER_BRANCH=master
-MOONRAKER_REF=73e8d797660c157ba5740820bef4238c5537e731
+MOONRAKER_REF=e0942594efb1c141ba2ff004257f5833aae21e28
 
 # Katapult: only flashtool.py is used (the bootloaders come from the deployers below)
 KATAPULT_REPO=https://github.com/Arksine/katapult.git
@@ -45,14 +45,14 @@ FLUIDD_VERSION=v1.39.0
 # HelixScreen on the printer touchscreen: install.sh installs this release on the printer
 # board and moves it there at every update (never back to an older one the user chose).
 HELIXSCREEN_REPO=prestonbrown/helixscreen
-HELIXSCREEN_VERSION=v1.1.4
+HELIXSCREEN_VERSION=v1.1.6
 SPOOLMAN_VERSION=v0.27.1
 # Obico's ML API for failure detection (detect/): the CPU image Obico publishes from
 # obico-server's release branch (x86_64 and arm64), pinned by digest. OBICO_SERVER_REF is the
 # commit it was built from; bump.sh moves both together.
 OBICO_ML_API_IMAGE=ghcr.io/thespaghettidetective/obico-ml-api-cpu
-OBICO_ML_API_DIGEST=sha256:4932349fa2dfd11dfe58ade46b868eaf851242095980c1d5e2d450029bf7815e
-OBICO_SERVER_REF=933a685d5592e6f7b35de5b7e829fb9f356c58a2
+OBICO_ML_API_DIGEST=sha256:604bdcffb664bdf2c4e6babce9933de431f3c5af900ad3bb3a2761a8401d452c
+OBICO_SERVER_REF=3c9c9d331dce33638d64bd024de84fb7119f0a1d
 # Hosts with an Intel GPU run q2-offload's build of that same commit instead, on the GPU
 # (detect/ml-api/Containerfile.intel, built and published by CI).
 OBICO_SERVER_REPO=https://github.com/TheSpaghettiDetective/obico-server.git
