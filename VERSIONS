@@ -4,19 +4,19 @@
 # Klipper (host + MCU firmware are always built from this exact tree + patches/klipper)
 KLIPPER_REPO=https://github.com/Klipper3d/klipper.git
 KLIPPER_BRANCH=master
-KLIPPER_REF=9ef7a5b018ce7e5c35ea1a5f25ffe332d9bf9247
+KLIPPER_REF=57330fa0a5b9e7d8ea73984a616f0a9f91470476
 
 # Happy Hare (MMU software for the Qidi Box) + patches/happy-hare. Follows its GitHub
 # releases (its main branch moves with every merge): HAPPY_HARE_REF is the release's commit.
 # A commit set by hand, ahead of the latest release (e.g. on development, with our merged
 # changes), is kept until a release contains it (scripts/bump.sh).
 HAPPY_HARE_REPO=https://github.com/moggieuk/Happy-Hare.git
-HAPPY_HARE_RELEASE=development@8bbd6f9
-HAPPY_HARE_REF=8bbd6f9e612bfaaa988796e0d205f353c51d87b4
+HAPPY_HARE_RELEASE=v4.3.1
+HAPPY_HARE_REF=43e5901a1e6228bbdeb5db3e0c33ec2c7a122d01
 
 MOONRAKER_REPO=https://github.com/Arksine/moonraker.git
 MOONRAKER_BRANCH=master
-MOONRAKER_REF=73e8d797660c157ba5740820bef4238c5537e731
+MOONRAKER_REF=c390c46f04149ca5960b5bc40f4576573e1b0e66
 
 # Katapult: only flashtool.py is used (the bootloaders come from the deployers below)
 KATAPULT_REPO=https://github.com/Arksine/katapult.git
@@ -45,14 +45,14 @@ FLUIDD_VERSION=v1.39.0
 # HelixScreen on the printer touchscreen: install.sh installs this release on the printer
 # board and moves it there at every update (never back to an older one the user chose).
 HELIXSCREEN_REPO=prestonbrown/helixscreen
-HELIXSCREEN_VERSION=v1.1.4
+HELIXSCREEN_VERSION=v1.1.7
 SPOOLMAN_VERSION=v0.27.1
 # Obico's ML API for failure detection (detect/): the CPU image Obico publishes from
 # obico-server's release branch (x86_64 and arm64), pinned by digest. OBICO_SERVER_REF is the
 # commit it was built from; bump.sh moves both together.
 OBICO_ML_API_IMAGE=ghcr.io/thespaghettidetective/obico-ml-api-cpu
-OBICO_ML_API_DIGEST=sha256:4932349fa2dfd11dfe58ade46b868eaf851242095980c1d5e2d450029bf7815e
-OBICO_SERVER_REF=933a685d5592e6f7b35de5b7e829fb9f356c58a2
+OBICO_ML_API_DIGEST=sha256:91be78c31d10ef1b39cc92145211ecf3aaaa1f2f1bbb325e9f8f8aa77c0e6db2
+OBICO_SERVER_REF=423e0b93721cc75b0c6ced74f9e1ebb73bf0af3f
 # Hosts with an Intel GPU run q2-offload's build of that same commit instead, on the GPU
 # (detect/ml-api/Containerfile.intel, built and published by CI).
 OBICO_SERVER_REPO=https://github.com/TheSpaghettiDetective/obico-server.git
@@ -73,4 +73,4 @@ HID_FLASH_SHA256=b53abfda5f9c295e2ce1cf59b1fd04df7deac043810aa6ac77a3bf4857e55a7
 
 # OrcaSlicer filament library used to generate the spool presets (scripts/orca-spool-presets.py):
 # OrcaSlicer's latest release, taken by bump.sh once its library still has the expected layout
-ORCA_PROFILES_REF=v2.5.4
+ORCA_PROFILES_REF=v2.5.5
